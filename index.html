@@ -1,0 +1,539 @@
+import { useState, useEffect } from "react";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  getFirestore, collection, addDoc, deleteDoc, doc,
+  onSnapshot, query, orderBy, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD1MXeycvMCPPCXW9Bsy08fHbtAMZNfYAg",
+  authDomain: "tafniqt.firebaseapp.com",
+  projectId: "tafniqt",
+  storageBucket: "tafniqt.firebasestorage.app",
+  messagingSenderId: "210498084371",
+  appId: "1:210498084371:web:b4b956b80100ff28c029e6",
+};
+const firebaseApp = initializeApp(firebaseConfig);
+const db = getFirestore(firebaseApp);
+
+const APP_NAME = "ⵜⴰⴼⵏⵉⵇⵜ";
+const MEMBERS = ["الطيبي", "أبركان", "جواد"];
+const SESSION_KEY = "tafniqt_session_v3";
+
+const THEMES = {
+  "الطيبي": {
+    primary: "#00d4aa", secondary: "#00a884",
+    glow: "rgba(0,212,170,0.25)",
+    bg: "linear-gradient(135deg, #001a15 0%, #003328 50%, #001a15 100%)",
+    card: "rgba(0,212,170,0.06)", border: "rgba(0,212,170,0.2)",
+    tifinagh: "ⵟ",
+  },
+  "أبركان": {
+    primary: "#ff7c3d", secondary: "#e05a1a",
+    glow: "rgba(255,124,61,0.25)",
+    bg: "linear-gradient(135deg, #1a0a00 0%, #2d1500 50%, #1a0a00 100%)",
+    card: "rgba(255,124,61,0.06)", border: "rgba(255,124,61,0.2)",
+    tifinagh: "ⴰ",
+  },
+  "جواد": {
+    primary: "#818cf8", secondary: "#6366f1",
+    glow: "rgba(129,140,248,0.25)",
+    bg: "linear-gradient(135deg, #05030f 0%, #0f0d2a 50%, #05030f 100%)",
+    card: "rgba(129,140,248,0.06)", border: "rgba(129,140,248,0.2)",
+    tifinagh: "ⵊ",
+  },
+};
+
+const fmt = (n) => Number(n).toFixed(2);
+const fmtDate = (ts) => {
+  if (!ts) return "...";
+  const d = ts.toDate ? ts.toDate() : new Date(ts);
+  return d.toLocaleDateString("ar-MA", {
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  });
+};
+
+function LoginScreen({ onLogin }) {
+  const [hovered, setHovered] = useState(null);
+  return (
+    <div style={{
+      minHeight: "100vh",
+      background: "linear-gradient(135deg, #06060f 0%, #0a0a1e 60%, #060612 100%)",
+      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+      fontFamily: "'Noto Kufi Arabic', Tahoma, sans-serif",
+      direction: "rtl", padding: "20px", position: "relative", overflow: "hidden",
+    }}>
+      <div style={{
+        position: "fixed", inset: 0, pointerEvents: "none",
+        background: `
+          radial-gradient(ellipse at 15% 30%, rgba(0,212,170,0.07) 0%, transparent 50%),
+          radial-gradient(ellipse at 85% 60%, rgba(255,124,61,0.07) 0%, transparent 50%),
+          radial-gradient(ellipse at 50% 90%, rgba(129,140,248,0.07) 0%, transparent 50%)
+        `,
+      }} />
+      <div style={{
+        position: "fixed", inset: 0, pointerEvents: "none", overflow: "hidden",
+        opacity: 0.03, fontSize: "110px", lineHeight: 1.2, letterSpacing: "8px",
+        color: "#fff", textAlign: "center", paddingTop: "40px",
+        wordBreak: "break-all", userSelect: "none",
+      }}>{"ⵜⴰⴼⵏⵉⵇⵜⵜⴰⴼⵏⵉⵇⵜⵜⴰⴼⵏⵉⵇⵜⵜⴰⴼⵏⵉⵇⵜⵜⴰⴼⵏⵉⵇⵜ"}</div>
+      <div style={{ textAlign: "center", marginBottom: "48px", position: "relative" }}>
+        <div style={{
+          fontSize: "54px", letterSpacing: "4px", fontWeight: "900",
+          background: "linear-gradient(135deg, #00d4aa, #ff7c3d, #818cf8)",
+          WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
+          marginBottom: "8px", lineHeight: 1.1,
+        }}>{APP_NAME}</div>
+        <div style={{ fontSize: "13px", color: "#444466", letterSpacing: "3px", marginBottom: "6px" }}>
+          SHARED EXPENSES
+        </div>
+        <div style={{ fontSize: "14px", color: "#555577" }}>اختر اسمك للدخول</div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "14px", width: "100%", maxWidth: "380px" }}>
+        {MEMBERS.map(m => {
+          const t = THEMES[m];
+          const isHov = hovered === m;
+          return (
+            <button key={m}
+              onClick={() => onLogin(m)}
+              onMouseEnter={() => setHovered(m)}
+              onMouseLeave={() => setHovered(null)}
+              style={{
+                width: "100%", padding: "20px 24px",
+                background: isHov ? t.card : "rgba(255,255,255,0.02)",
+                border: `2px solid ${isHov ? t.primary : "rgba(255,255,255,0.06)"}`,
+                borderRadius: "18px", cursor: "pointer", fontFamily: "inherit",
+                display: "flex", alignItems: "center", gap: "18px",
+                transition: "all 0.25s ease",
+                boxShadow: isHov ? `0 0 30px ${t.glow}, 0 8px 24px rgba(0,0,0,0.4)` : "none",
+                transform: isHov ? "translateY(-2px)" : "none",
+              }}>
+              <div style={{
+                width: "52px", height: "52px", borderRadius: "14px",
+                background: `linear-gradient(135deg, ${t.primary}22, ${t.primary}44)`,
+                border: `2px solid ${t.primary}44`,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                fontSize: "26px", flexShrink: 0, color: t.primary,
+              }}>{t.tifinagh}</div>
+              <div style={{ textAlign: "right", flex: 1 }}>
+                <div style={{ fontSize: "20px", fontWeight: "900", color: isHov ? t.primary : "#ccccee" }}>{m}</div>
+                <div style={{ fontSize: "12px", color: "#444466", marginTop: "2px" }}>اضغط للدخول</div>
+              </div>
+              <div style={{ color: isHov ? t.primary : "#333355", fontSize: "20px" }}>←</div>
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ marginTop: "36px", fontSize: "12px", color: "#333344", textAlign: "center" }}>
+        🔥 مزامنة فورية بين الثلاثة عبر Firebase
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [user, setUser] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch { return null; }
+  });
+  const [purchases, setPurchases] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState("add");
+  const [form, setForm] = useState({ description: "", amount: "" });
+  const [notif, setNotif] = useState(null);
+  const [newIds, setNewIds] = useState(new Set());
+
+  useEffect(() => {
+    const q = query(collection(db, "purchases"), orderBy("date", "desc"));
+    const unsub = onSnapshot(q, (snap) => {
+      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      setPurchases(prev => {
+        const prevIds = new Set(prev.map(p => p.id));
+        const freshIds = docs.filter(d => !prevIds.has(d.id)).map(d => d.id);
+        if (freshIds.length > 0 && prev.length > 0) {
+          setNewIds(new Set(freshIds));
+          setTimeout(() => setNewIds(new Set()), 2500);
+        }
+        return docs;
+      });
+      setLoading(false);
+    });
+    return () => unsub();
+  }, []);
+
+  const showNotif = (msg, type = "ok") => {
+    setNotif({ msg, type });
+    setTimeout(() => setNotif(null), 2500);
+  };
+
+  const handleLogin = (name) => {
+    setUser(name);
+    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(name)); } catch {}
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    try { sessionStorage.removeItem(SESSION_KEY); } catch {}
+    setTab("add");
+    setForm({ description: "", amount: "" });
+  };
+
+  const handleAdd = async () => {
+    if (!form.description.trim() || !form.amount || isNaN(form.amount) || +form.amount <= 0) {
+      showNotif("يرجى تعبئة الحقلين بشكل صحيح", "err");
+      return;
+    }
+    try {
+      await addDoc(collection(db, "purchases"), {
+        person: user,
+        description: form.description.trim(),
+        amount: parseFloat(form.amount),
+        date: serverTimestamp(),
+      });
+      setForm({ description: "", amount: "" });
+      showNotif("✓ تمت الإضافة");
+    } catch {
+      showNotif("خطأ في الاتصال بالخادم", "err");
+    }
+  };
+
+  const handleDelete = async (id, owner) => {
+    if (owner !== user) { showNotif("لا يمكنك حذف مشتريات شخص آخر", "err"); return; }
+    try {
+      await deleteDoc(doc(db, "purchases", id));
+      showNotif("تم الحذف", "err");
+    } catch {
+      showNotif("خطأ في الحذف", "err");
+    }
+  };
+
+  if (!user) return <LoginScreen onLogin={handleLogin} />;
+
+  const t = THEMES[user];
+  const totals = MEMBERS.reduce((acc, m) => {
+    acc[m] = purchases.filter(p => p.person === m).reduce((s, p) => s + (p.amount || 0), 0);
+    return acc;
+  }, {});
+  const grand = Object.values(totals).reduce((a, b) => a + b, 0);
+  const avg = grand / 3;
+  const balance = (m) => totals[m] - avg;
+  const myPurchases = purchases.filter(p => p.person === user);
+
+  return (
+    <div style={{
+      minHeight: "100vh", background: t.bg,
+      fontFamily: "'Noto Kufi Arabic', Tahoma, sans-serif",
+      direction: "rtl", color: "#e8e8ff",
+      position: "relative", overflow: "hidden",
+    }}>
+      <div style={{
+        position: "fixed", inset: 0, pointerEvents: "none",
+        background: `radial-gradient(ellipse at 50% 0%, ${t.glow} 0%, transparent 60%)`,
+      }} />
+
+      {notif && (
+        <div style={{
+          position: "fixed", top: "16px", left: "50%", transform: "translateX(-50%)",
+          background: notif.type === "err" ? "rgba(220,50,50,0.95)" : `${t.primary}ee`,
+          color: notif.type === "err" ? "#fff" : "#000",
+          padding: "11px 26px", borderRadius: "50px",
+          fontWeight: "800", zIndex: 9999, fontSize: "14px", whiteSpace: "nowrap",
+          boxShadow: "0 4px 24px rgba(0,0,0,0.5)",
+          animation: "fadeDown 0.3s ease",
+        }}>{notif.msg}</div>
+      )}
+
+      <div style={{ maxWidth: "500px", margin: "0 auto", padding: "16px 14px 60px" }}>
+        <div style={{
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          marginBottom: "18px", paddingTop: "8px",
+        }}>
+          <div>
+            <div style={{
+              fontSize: "24px", letterSpacing: "2px", fontWeight: "900",
+              background: `linear-gradient(135deg, ${t.primary}, ${t.secondary})`,
+              WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
+            }}>{APP_NAME}</div>
+            <div style={{ fontSize: "12px", color: "#444466", marginTop: "1px" }}>
+              مرحباً، <span style={{ color: t.primary, fontWeight: "800" }}>{user}</span>
+              {" "}<span style={{ color: "#27e07c", fontSize: "10px" }}>● مباشر</span>
+            </div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            {MEMBERS.filter(m => m !== user).map(m => (
+              <div key={m} title={m} style={{
+                width: "30px", height: "30px", borderRadius: "8px",
+                background: `${THEMES[m].primary}22`,
+                border: `1.5px solid ${THEMES[m].primary}44`,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                fontSize: "14px", color: THEMES[m].primary,
+              }}>{THEMES[m].tifinagh}</div>
+            ))}
+            <button onClick={handleLogout} style={{
+              background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)",
+              borderRadius: "8px", color: "#666688", cursor: "pointer",
+              padding: "6px 12px", fontSize: "12px", fontFamily: "inherit",
+            }}>خروج</button>
+          </div>
+        </div>
+
+        <div style={{
+          background: t.card, border: `1px solid ${t.border}`,
+          borderRadius: "20px", padding: "18px 20px", marginBottom: "16px",
+          boxShadow: `0 0 30px ${t.glow}`,
+        }}>
+          {loading ? (
+            <div style={{ textAlign: "center", color: "#444466", padding: "10px" }}>جاري التحميل...</div>
+          ) : (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <p style={{ margin: "0 0 4px", fontSize: "12px", color: "#666699" }}>مجموع ما دفعتَه</p>
+                <p style={{ margin: 0, fontSize: "28px", fontWeight: "900", color: t.primary }}>
+                  {fmt(totals[user])} <span style={{ fontSize: "13px", color: "#555577" }}>درهم</span>
+                </p>
+              </div>
+              <div style={{ textAlign: "center" }}>
+                <p style={{ margin: "0 0 4px", fontSize: "12px", color: "#666699" }}>حسابك</p>
+                {(() => {
+                  const b = balance(user);
+                  const isPos = b >= 0;
+                  return (
+                    <div>
+                      <p style={{ margin: 0, fontSize: "22px", fontWeight: "900", color: isPos ? "#27e07c" : "#ff5c5c" }}>
+                        {isPos ? "+" : ""}{fmt(b)}
+                      </p>
+                      <p style={{ margin: "2px 0 0", fontSize: "11px", color: isPos ? "#1da860" : "#cc3333" }}>
+                        {isPos ? "لك على الباقين" : "عليك للباقين"}
+                      </p>
+                    </div>
+                  );
+                })()}
+              </div>
+              <div>
+                <p style={{ margin: "0 0 4px", fontSize: "12px", color: "#666699" }}>المعدل</p>
+                <p style={{ margin: 0, fontSize: "22px", fontWeight: "800", color: "#8888aa" }}>{fmt(avg)}</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div style={{
+          display: "flex", background: "rgba(255,255,255,0.04)",
+          borderRadius: "14px", padding: "4px", marginBottom: "18px", gap: "3px",
+        }}>
+          {[["add","➕ إضافة"], ["stats","📊 الجميع"], ["mine","🧾 مشترياتي"]].map(([k, lbl]) => (
+            <button key={k} onClick={() => setTab(k)} style={{
+              flex: 1, padding: "10px 4px", border: "none", borderRadius: "10px",
+              background: tab === k ? `linear-gradient(135deg, ${t.primary}, ${t.secondary})` : "transparent",
+              color: tab === k ? (t.primary === "#818cf8" ? "#fff" : "#000") : "#666699",
+              fontWeight: tab === k ? "800" : "600",
+              cursor: "pointer", fontSize: "13px", transition: "all 0.2s", fontFamily: "inherit",
+              boxShadow: tab === k ? `0 2px 12px ${t.glow}` : "none",
+            }}>{lbl}</button>
+          ))}
+        </div>
+
+        {tab === "add" && (
+          <div style={{
+            background: t.card, border: `1px solid ${t.border}`,
+            borderRadius: "20px", padding: "24px",
+          }}>
+            <h2 style={{ margin: "0 0 20px", fontSize: "16px", color: t.primary, fontWeight: "800" }}>
+              🛍️ سجّل مشترياتك أنت فقط
+            </h2>
+            <div style={{ marginBottom: "14px" }}>
+              <label style={{ display: "block", marginBottom: "7px", fontSize: "12px", color: "#666699" }}>وصف المشتريات</label>
+              <input
+                value={form.description}
+                onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+                onKeyDown={e => e.key === "Enter" && handleAdd()}
+                placeholder="مثال: خضروات، سكر، غاز..."
+                style={{
+                  width: "100%", padding: "13px 14px", borderRadius: "12px",
+                  border: `1.5px solid ${t.border}`,
+                  background: "rgba(255,255,255,0.04)", color: "#e8e8ff",
+                  fontSize: "14px", boxSizing: "border-box", outline: "none",
+                  fontFamily: "inherit", direction: "rtl", transition: "border-color 0.2s",
+                }}
+                onFocus={e => e.target.style.borderColor = t.primary}
+                onBlur={e => e.target.style.borderColor = t.border}
+              />
+            </div>
+            <div style={{ marginBottom: "16px" }}>
+              <label style={{ display: "block", marginBottom: "7px", fontSize: "12px", color: "#666699" }}>المبلغ (درهم)</label>
+              <input
+                type="number" min="0" step="0.01"
+                value={form.amount}
+                onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
+                onKeyDown={e => e.key === "Enter" && handleAdd()}
+                placeholder="0.00"
+                style={{
+                  width: "100%", padding: "13px 14px", borderRadius: "12px",
+                  border: `1.5px solid ${t.border}`,
+                  background: "rgba(255,255,255,0.04)", color: t.primary,
+                  fontSize: "22px", fontWeight: "900", boxSizing: "border-box",
+                  outline: "none", fontFamily: "inherit", direction: "ltr",
+                  textAlign: "center", transition: "border-color 0.2s",
+                }}
+                onFocus={e => e.target.style.borderColor = t.primary}
+                onBlur={e => e.target.style.borderColor = t.border}
+              />
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#444466", fontSize: "12px", marginBottom: "18px" }}>
+              <span>📅</span><span>التاريخ والوقت يُسجَّلان تلقائياً</span>
+            </div>
+            <button onClick={handleAdd} style={{
+              width: "100%", padding: "14px",
+              background: `linear-gradient(135deg, ${t.primary}, ${t.secondary})`,
+              border: "none", borderRadius: "13px",
+              color: t.primary === "#818cf8" ? "#fff" : "#000",
+              fontSize: "16px", fontWeight: "900", cursor: "pointer",
+              fontFamily: "inherit", boxShadow: `0 4px 20px ${t.glow}`,
+              transition: "transform 0.1s",
+            }}
+              onMouseDown={e => e.currentTarget.style.transform = "scale(0.98)"}
+              onMouseUp={e => e.currentTarget.style.transform = "scale(1)"}
+            >✔ تسجيل</button>
+          </div>
+        )}
+
+        {tab === "stats" && (
+          <div>
+            <div style={{
+              background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)",
+              borderRadius: "20px", padding: "18px", marginBottom: "14px", textAlign: "center",
+            }}>
+              <p style={{ margin: "0 0 6px", color: "#444466", fontSize: "13px" }}>المجموع الكلي</p>
+              <p style={{ margin: "0 0 10px", fontSize: "32px", fontWeight: "900", color: "#e8e8ff" }}>
+                {fmt(grand)} <span style={{ fontSize: "14px", color: "#666699" }}>درهم</span>
+              </p>
+              <div style={{
+                display: "inline-flex", gap: "6px", alignItems: "center",
+                background: "rgba(255,255,255,0.05)", borderRadius: "50px",
+                padding: "6px 16px", fontSize: "13px", color: "#8888aa",
+              }}>
+                <span>المعدل على كل شخص:</span>
+                <span style={{ fontWeight: "900", color: "#ccccee" }}>{fmt(avg)} درهم</span>
+              </div>
+            </div>
+            {MEMBERS.map(m => {
+              const mt = THEMES[m];
+              const b = balance(m);
+              const isPos = b >= 0;
+              const pct = grand > 0 ? (totals[m] / grand) * 100 : 0;
+              return (
+                <div key={m} style={{
+                  background: `${mt.primary}08`, border: `1px solid ${mt.primary}22`,
+                  borderRadius: "18px", padding: "16px 18px", marginBottom: "12px",
+                  boxShadow: m === user ? `0 0 20px ${mt.glow}` : "none",
+                }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                      <div style={{
+                        width: "34px", height: "34px", borderRadius: "9px",
+                        background: `${mt.primary}22`, border: `1.5px solid ${mt.primary}44`,
+                        display: "flex", alignItems: "center", justifyContent: "center",
+                        fontSize: "16px", color: mt.primary,
+                      }}>{mt.tifinagh}</div>
+                      <span style={{ fontSize: "16px", fontWeight: "900", color: "#e8e8ff" }}>
+                        {m} {m === user && <span style={{ fontSize: "11px", color: mt.primary }}>(أنت)</span>}
+                      </span>
+                    </div>
+                    <span style={{
+                      background: isPos ? "rgba(39,224,124,0.12)" : "rgba(255,92,92,0.12)",
+                      color: isPos ? "#27e07c" : "#ff5c5c",
+                      border: `1px solid ${isPos ? "rgba(39,224,124,0.25)" : "rgba(255,92,92,0.25)"}`,
+                      borderRadius: "50px", padding: "4px 12px", fontSize: "12px", fontWeight: "800",
+                    }}>{isPos ? "+" : ""}{fmt(b)} درهم</span>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "12px" }}>
+                    {[
+                      ["مجموع مدفوعاته", fmt(totals[m]), mt.primary],
+                      [isPos ? "له على الباقين" : "عليه للباقين", fmt(Math.abs(b)), isPos ? "#27e07c" : "#ff5c5c"],
+                    ].map(([lbl, val, col]) => (
+                      <div key={lbl} style={{
+                        background: "rgba(255,255,255,0.04)", borderRadius: "10px", padding: "10px", textAlign: "center",
+                      }}>
+                        <p style={{ margin: "0 0 3px", fontSize: "11px", color: "#444466" }}>{lbl}</p>
+                        <p style={{ margin: 0, fontSize: "16px", fontWeight: "900", color: col }}>{val}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div>
+                    <div style={{ height: "5px", background: "rgba(255,255,255,0.06)", borderRadius: "99px", overflow: "hidden" }}>
+                      <div style={{
+                        height: "100%", borderRadius: "99px", width: `${pct}%`,
+                        background: `linear-gradient(90deg, ${mt.secondary}, ${mt.primary})`,
+                        transition: "width 0.8s ease",
+                      }} />
+                    </div>
+                    <p style={{ margin: "4px 0 0", fontSize: "11px", color: "#333355", textAlign: "left" }}>
+                      {pct.toFixed(1)}% من المجموع • {purchases.filter(p => p.person === m).length} عملية
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+            {!loading && purchases.length === 0 && (
+              <p style={{ textAlign: "center", color: "#333355", padding: "30px" }}>لا توجد مشتريات بعد</p>
+            )}
+          </div>
+        )}
+
+        {tab === "mine" && (
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              <p style={{ margin: 0, color: "#444466", fontSize: "13px" }}>{myPurchases.length} عملية شراء</p>
+              <p style={{ margin: 0, fontSize: "15px", fontWeight: "900", color: t.primary }}>{fmt(totals[user])} درهم</p>
+            </div>
+            {myPurchases.length === 0 ? (
+              <div style={{ textAlign: "center", padding: "50px 20px" }}>
+                <div style={{ fontSize: "40px", marginBottom: "12px" }}>📭</div>
+                <p style={{ color: "#444466" }}>لم تسجّل أي مشتريات بعد</p>
+              </div>
+            ) : (
+              myPurchases.map(p => (
+                <div key={p.id} style={{
+                  background: newIds.has(p.id) ? `${t.primary}22` : t.card,
+                  border: `1px solid ${newIds.has(p.id) ? t.primary : t.border}`,
+                  borderRadius: "14px", padding: "14px 16px", marginBottom: "10px",
+                  display: "flex", justifyContent: "space-between", alignItems: "center",
+                  gap: "10px", transition: "all 0.5s",
+                }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{
+                      margin: "0 0 4px", fontSize: "15px", fontWeight: "700", color: "#d0d0ee",
+                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                    }}>{p.description}</p>
+                    <p style={{ margin: 0, fontSize: "11px", color: "#444466" }}>📅 {fmtDate(p.date)}</p>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    <span style={{ fontWeight: "900", fontSize: "17px", color: t.primary, whiteSpace: "nowrap" }}>
+                      {fmt(p.amount)} <span style={{ fontSize: "11px", color: "#555577" }}>درهم</span>
+                    </span>
+                    <button onClick={() => handleDelete(p.id, p.person)} style={{
+                      background: "rgba(255,80,80,0.08)", border: "1px solid rgba(255,80,80,0.2)",
+                      borderRadius: "8px", color: "#ff5c5c", cursor: "pointer",
+                      padding: "6px 10px", fontSize: "12px", fontFamily: "inherit",
+                    }}>✕</button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
+      <style>{`
+        @keyframes fadeDown {
+          from { opacity:0; transform: translateX(-50%) translateY(-12px); }
+          to   { opacity:1; transform: translateX(-50%) translateY(0); }
+        }
+        input::placeholder { color: #333355; }
+        * { -webkit-tap-highlight-color: transparent; }
+        ::-webkit-scrollbar { width: 3px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 2px; }
+      `}</style>
+    </div>
+  );
+}
